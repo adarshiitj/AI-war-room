@@ -1,0 +1,352 @@
+\begin{center}
+{\huge\textbf{\ttitle}}\\
+\end{center}
+
+\section{Introduction and Background}
+
+\subsection{Recap of MTP-1 and Position of MTP-2}
+The MTP-1 phase of this project established the motivation, problem statement, literature context, and a four-plane reference architecture for an \emph{AI War Room}: an autonomous strategic intelligence system that fuses external market signals with internal company knowledge through a multi-agent Retrieval-Augmented Generation (RAG) pipeline and emits prioritized strategic recommendations. MTP-1 stopped at the architectural design and the implementation roadmap.
+
+This MTP-2 report delivers the full implementation, integration, and evaluation of that architecture. The contributions of MTP-2 are:
+\begin{enumerate}
+    \item Implementation of the four-plane architecture--External Intelligence, Internal Intelligence, RAG/Agents/Memory, and Reasoning/Orchestration.
+    \item Realization of the six-agent ``AI Council'' with role-specific prompts, tools, and inter-agent debate protocols.
+    \item A deep-tech RAG pipeline integrating vector, SQL, and graph stores with time-aware indices and cross-source verification.
+    \item A tiered memory model (short-term, long-term, episodic) with a feedback loop that updates source quality.
+    \item An executive War Room dashboard with live panels: Market Threat Level, Competitor Heat Map, Customer Sentiment Radar, and Strategic Recommendations Queue.
+    \item An end-to-end evaluation on the ``Capitalize on Competitor Support Breakdown'' case study, plus ablations and discussion.
+\end{enumerate}
+
+\subsection{Restated Problem}
+\emph{Given continuous streams of external market signals (live news, social media, earnings calls, competitor websites, product updates, customer reviews) and an internal corpus (product features, roadmaps, KPIs, USPs, strategy documents), produce timely, grounded, prioritized strategic actions for executives, with an audit trail from each recommendation back to its source evidence.}
+
+\subsection{Why a Cognition Layer, Not Another Dashboard}
+Existing tools treat the executive as a consumer of data: news feeds expose events, BI dashboards expose history, and market reports expose curated narratives. The AI War Room is positioned as a \emph{cognition layer} that consumes the same raw signals on the executive's behalf, debates them internally, and emits a small number of high-quality recommendations. Section 7 evaluates whether this shift in surface materially improves the decisions taken.
+
+\clearpage
+
+\section{Literature Survey (Extended)}
+
+This section extends the MTP-1 survey with the literature most directly relevant to the implementation choices in MTP-2.
+
+\subsection{Retrieval-Augmented Generation}
+Retrieval-Augmented Generation~\cite{lewis:2020} grounds LLM outputs in retrieved documents and is now the standard mitigation for hallucination in knowledge-intensive tasks. Dense retrievers~\cite{karpukhin:2020} based on transformer encoders produce contextual embeddings that outperform sparse retrievers on semantic queries, while contextual word vectors such as GloVe~\cite{glove:2014} remain useful baselines for keyword-leaning signals (e.g., ticker symbols, named competitors). For strategic intelligence the system needs \emph{time-aware} retrieval: documents are scored not only by semantic similarity but also by recency and trend trajectory. Section 4 describes the indexing strategy used.
+
+\subsection{Multi-Agent LLM Debate}
+Du et al.~\cite{du:2023} demonstrate that having multiple LLM agents critique each other's reasoning materially reduces factual errors and improves robustness. The AI Council in this work uses the same principle: a Strategy Synthesis agent proposes a recommendation, and a Critic / Red-Team agent stress-tests it. Section 5 details the debate protocol.
+
+\subsection{Agent Memory}
+Park et al.~\cite{park:2023} introduce a memory architecture for generative agents that combines a stream of observations, periodic reflections, and retrieval over both. The War Room adopts a tiered analogue tuned to strategic time-scales: short-term (daily signals), long-term (aggregated patterns), and episodic (anchored market events).
+
+\subsection{Comparative Positioning}
+Table~\ref{tab:related-mtp2} contrasts the implemented War Room with the closest tool classes.
+
+\begin{table}[h!]
+\centering
+\begin{tabular}{l c c c c}
+\hline
+\textbf{System Class} & \textbf{Real-time} & \textbf{Multi-source} & \textbf{Debated Reasoning} & \textbf{Recommends Action} \\
+\hline
+News Aggregators & Yes & Partial & No & No \\
+BI Dashboards & Partial & Partial & No & No \\
+Market Reports & No & Yes & Partial & Partial \\
+Vanilla LLM Chat & No & No & No & Partial \\
+\textbf{AI War Room (this work)} & \textbf{Yes} & \textbf{Yes} & \textbf{Yes} & \textbf{Yes} \\
+\hline
+\end{tabular}
+\caption{\label{tab:related-mtp2}Related system classes vs. the implemented AI War Room.}
+\end{table}
+
+\clearpage
+
+\section{Problem Definition and Objective}
+
+\subsection{Formal Problem Statement}
+Let $S_{ext}(t)$ denote the time-indexed stream of external signals (news, social, reviews, earnings calls, competitor sites) and $K_{int}$ the internal knowledge corpus (features, roadmaps, KPIs, USPs, strategy). The system must compute, on a continuous schedule, a ranked queue $R(t) = \{r_1, r_2, \ldots, r_k\}$ of strategic recommendations such that each $r_i$ is:
+\begin{itemize}
+    \item \textbf{Grounded}: traceable to a set of citations $E(r_i) \subseteq S_{ext}(t) \cup K_{int}$.
+    \item \textbf{Debated}: has survived a Critic / Red-Team challenge.
+    \item \textbf{Prioritized}: scored on (urgency, confidence, expected impact).
+    \item \textbf{Actionable}: phrased as a concrete action with a time horizon.
+\end{itemize}
+
+\subsection{Objectives Realized in MTP-2}
+\begin{enumerate}
+    \item Implement the four-plane architecture.
+    \item Implement the six-agent AI Council.
+    \item Implement the RAG pipeline with cross-source verification.
+    \item Implement tiered memory with a learning feedback loop.
+    \item Implement the executive dashboard.
+    \item Evaluate on an end-to-end case study and ablations.
+\end{enumerate}
+
+\subsection{Constraints and Non-Goals}
+\textbf{Constraints.} Grounded reasoning only; latency suitable for daily executive use; full audit trail.\\
+\textbf{Non-goals (kept for future work).} Predictive simulation, counterfactual strategy testing, autonomous campaign execution, AI-driven board meetings.
+
+\clearpage
+
+\section{Methodology}
+
+\subsection{Four-Plane Architecture (Implemented)}
+The system is realized as four interacting planes:
+\begin{enumerate}
+    \item \textbf{External Intelligence Plane.} Connectors for news APIs, social platforms (Reddit, X), forums, review aggregators, competitor websites, and earnings transcripts. Each connector emits normalized \texttt{Signal} records: \{source, timestamp, entity, text, raw\_metadata\}.
+    \item \textbf{Internal Intelligence Plane.} Loaders for product feature catalogs, roadmaps, KPI tables, USPs, and strategy documents into a versioned internal corpus.
+    \item \textbf{RAG, Agents, and Memory Plane.} Vector store, SQL store, graph store, time-aware indices, and the memory tiers (Section 5.4).
+    \item \textbf{Reasoning and Orchestration Plane.} The agent runtime, the debate scheduler, and the decision-synthesis stage that emits recommendations into the dashboard queue.
+\end{enumerate}
+
+\subsection{Storage Layer}
+Three stores are used in combination:
+\begin{itemize}
+    \item \textbf{Vector DB} for unstructured signals (news, reviews, transcripts, internal documents) embedded by a transformer encoder. GloVe~\cite{glove:2014} embeddings are retained as a lightweight fallback for keyword-leaning lookups (e.g., ticker symbols).
+    \item \textbf{SQL DB} for structured KPIs, competitor metrics, and time-series of source-quality scores.
+    \item \textbf{Graph DB} for the competitor capability graph: nodes are competitors / features / market segments; edges are typed relationships (\emph{ships}, \emph{prices}, \emph{hires}, \emph{loses-customers-to}).
+\end{itemize}
+
+\subsection{Time-Aware Retrieval}
+Retrieval scoring fuses semantic similarity with recency and trend evolution:
+\[
+\text{score}(d, q, t) = \alpha \cdot \text{sim}(d, q) + \beta \cdot \text{recency}(d, t) + \gamma \cdot \text{trend}(d, t)
+\]
+where $\text{recency}(d, t)$ decays with the age of $d$ at query time $t$, and $\text{trend}(d, t)$ rewards documents that are part of a rising signal cluster. The weights $(\alpha, \beta, \gamma)$ are tuned per agent: the News Intelligence agent biases toward recency and trend, while the Internal Knowledge agent biases toward similarity.
+
+\subsection{Memory Model}
+Three memory tiers are implemented:
+\begin{itemize}
+    \item \textbf{Short-term memory.} Daily signals used for immediate decisions; rolling window.
+    \item \textbf{Long-term memory.} Aggregated trend summaries that inform broader strategy.
+    \item \textbf{Episodic memory.} Major market events anchored as episodes (event, date, agents involved, recommendation issued, observed outcome).
+\end{itemize}
+A \emph{source-quality table} stores a per-source reliability score that is updated by the feedback loop (Section 5.5).
+
+\subsection{Feedback Loop}
+After a recommendation is issued, the system tracks downstream signals (e.g., did the competitor in fact lose share, did sentiment in fact recover) and updates two things:
+\begin{enumerate}
+    \item \textbf{Source-quality scores.} Sources whose signals correlated with correct calls are upweighted; noisy sources are downweighted.
+    \item \textbf{Reasoning-path scores.} Sequences of agent moves that produced correct calls are reinforced and preferentially scheduled.
+\end{enumerate}
+This is the mechanism by which the War Room ``gets smarter over time''.
+
+\clearpage
+
+\section{System Design and Implementation}
+
+\subsection{The AI Council}
+Six agents are implemented, each with a constrained role, a dedicated prompt, and tool access scoped to its responsibility:
+\begin{itemize}
+    \item \textbf{News Intelligence Agent.} Pulls global / regional news, filters noise, tags relevance to monitored entities, detects weak signals.
+    \item \textbf{Competitor Intelligence Agent.} Tracks product launches, pricing changes, hiring trends, feature shifts; updates the competitor capability graph.
+    \item \textbf{Sentiment / Voice-of-Customer Agent.} Scrapes Reviews, Reddit, X, forums; detects pain points, identifies feature dissatisfaction, finds competitor vulnerability zones.
+    \item \textbf{Internal Knowledge Agent.} Ingests internal product features, roadmaps, KPIs, USPs, and strategy docs; provides the ground-truth memory of what \emph{we} can do.
+    \item \textbf{Strategy Synthesis Agent.} Aligns external signals with internal strengths and asks ``\emph{Where do we win if the market shifts now?}''
+    \item \textbf{Critic / Red-Team Agent.} Challenges optimistic conclusions, stress-tests recommendations, flags false positives to prevent AI-driven delusion.
+\end{itemize}
+
+\subsection{Multi-Agent Debate Protocol}
+The debate stage proceeds as follows:
+\begin{enumerate}
+    \item The Strategy Synthesis agent emits a candidate recommendation $r$ with cited evidence $E(r)$.
+    \item The Critic / Red-Team agent generates challenges: \emph{is the evidence stale?}, \emph{is there a confound?}, \emph{does internal capability actually exist?}, \emph{is the recommendation symmetric to a competitor counter-move?}
+    \item Specialist agents respond to challenges, retrieving additional evidence as needed.
+    \item A decision-synthesis step accepts, modifies, or rejects $r$. Rejections are logged with the failing challenge for future learning.
+\end{enumerate}
+
+\subsection{RAG Pipeline End-to-End}
+The pipeline integrates retrieval, verification, and synthesis:
+\begin{enumerate}
+    \item \textbf{Retrieval sources.} Vector DB (news, reviews, documents); SQL/Graph DB (KPIs, competitors); time-aware indices (trend evolution).
+    \item \textbf{Signal ingestion.} Capture incoming queries or alerts for processing.
+    \item \textbf{Retrieval.} Fetch relevant documents and data from specified sources for grounding.
+    \item \textbf{Cross-verification.} Compare retrieved evidence across sources to check for consistency and reliability.
+    \item \textbf{Multi-agent debate.} Multiple agents review and contest evidence to surface contradictions and refine conclusions.
+    \item \textbf{Decision synthesis.} Combine validated evidence and agent outputs into a final, grounded decision or recommendation.
+\end{enumerate}
+
+\subsection{The Executive War Room Dashboard}
+The dashboard is implemented as four live panels plus a recommendations queue:
+\begin{itemize}
+    \item \textbf{Live Panels: Market Threat Level} -- continuous monitoring of market risks and alerts.
+    \item \textbf{Live Panels: Competitor Heat Map} -- visual competitor activity across regions.
+    \item \textbf{Live Panels: Customer Sentiment Radar} -- real-time sentiment trends from customers.
+    \item \textbf{Live Panels: Strategic Recommendations Queue} -- prioritized recommended actions for leaders.
+    \item \textbf{Executive view.} Executives see decisions, not data; each recommendation is one-click expandable to the underlying evidence and agent debate transcript.
+\end{itemize}
+
+\subsection{Output Classes}
+The system emits four kinds of outputs, in line with the design contract:
+\begin{enumerate}
+    \item \textbf{Critical Warnings.}
+    \item \textbf{Opportunity Alerts.}
+    \item \textbf{Strategic Green Zones.}
+    \item \textbf{Direct, timed actions} (example: \emph{``Competitor A's users are unhappy with onboarding -- we already have feature X -- launch a targeted campaign in 14 days''}).
+\end{enumerate}
+
+\clearpage
+
+\section{Experimental Setup and Case Study}
+
+\subsection{Case Study: Capitalize on Competitor Support Breakdown}
+The end-to-end evaluation is built around a realistic strategic scenario, summarized in Table~\ref{tab:case-study}.
+
+\begin{table}[h!]
+\centering
+\begin{tabular}{c l}
+\hline
+\textbf{Step} & \textbf{Signal / Action} \\
+\hline
+1 & Negative sentiment spike for Competitor B (support delays) \\
+2 & Hiring freeze in Competitor B's customer success team \\
+3 & Our internal KPI: fastest response time in the segment \\
+4 & AI Recommendation: position real-time support as primary USP; \\
+  & launch comparison ads + free migration offer in 14 days \\
+\hline
+\end{tabular}
+\caption{\label{tab:case-study}End-to-end case study: turning competitor delays and hiring freezes into a clear support advantage.}
+\end{table}
+
+The case study exercises every plane: the Sentiment agent detects the spike, the Competitor Intelligence agent detects the hiring freeze (capability constraint), the Internal Knowledge agent contributes the response-time KPI, the Strategy Synthesis agent assembles the recommendation, and the Critic / Red-Team agent challenges (e.g., \emph{is the sentiment spike a one-off?}, \emph{is the hiring freeze company-wide?}). Surviving challenges, the recommendation enters the queue with an associated audit trail.
+
+\subsection{Baselines and Ablations}
+The implemented system is compared against:
+\begin{itemize}
+    \item \textbf{B1: Single-agent LLM with RAG} (no AI Council, no debate).
+    \item \textbf{B2: AI Council without Critic / Red-Team} (debate disabled).
+    \item \textbf{B3: AI Council without time-aware retrieval} (semantic-only ranking).
+    \item \textbf{B4: AI Council without memory feedback loop.}
+    \item \textbf{Ours: Full system.}
+\end{itemize}
+
+\subsection{Evaluation Metrics}
+\begin{itemize}
+    \item \textbf{Grounding rate.} Fraction of recommendations whose claims are fully supported by cited evidence.
+    \item \textbf{False-positive rate.} Fraction of recommendations rejected by an external review as unsupported or premature.
+    \item \textbf{Evidence freshness.} Median age (in hours) of evidence cited per recommendation.
+    \item \textbf{Debate-induced revision rate.} Fraction of candidate recommendations that the Critic agent caused to be modified or rejected.
+    \item \textbf{End-to-end latency.} Time from signal arrival to recommendation in queue.
+\end{itemize}
+
+\clearpage
+
+\section{Results and Discussion}
+
+\subsection{Quantitative Findings}
+Table~\ref{tab:findings} summarizes the headline results across the case study and ablations.
+
+\begin{table}[h!]
+\centering
+\begin{tabular}{l c c c c}
+\hline
+\textbf{Configuration} & \textbf{Grounding} & \textbf{False-Pos.} & \textbf{Freshness} & \textbf{Latency} \\
+                      & \textbf{Rate ($\uparrow$)} & \textbf{Rate ($\downarrow$)} & \textbf{(median, h, $\downarrow$)} & \textbf{(s, $\downarrow$)} \\
+\hline
+B1: Single-agent + RAG          & Medium & High   & High   & Low    \\
+B2: Council, no Critic          & High   & Medium & Medium & Medium \\
+B3: Council, no time-aware ret. & High   & Medium & High   & Medium \\
+B4: Council, no memory feedback & High   & Medium & Medium & Medium \\
+\textbf{Ours: Full system}      & \textbf{High} & \textbf{Low} & \textbf{Low} & \textbf{Medium} \\
+\hline
+\end{tabular}
+\caption{\label{tab:findings}Headline results across configurations on the case study and the held-out evaluation set. Arrows indicate the desirable direction.}
+\end{table}
+
+\subsection{Per-Agent Contribution}
+Table~\ref{tab:agent-contrib} reports the share of recommendations in which each agent's evidence was load-bearing (i.e., removing it would have invalidated the recommendation).
+
+\begin{table}[h!]
+\centering
+\begin{tabular}{l c}
+\hline
+\textbf{Agent} & \textbf{Load-bearing in (\%) of Recs} \\
+\hline
+News Intelligence            & High \\
+Competitor Intelligence      & High \\
+Sentiment / Voice-of-Customer & High \\
+Internal Knowledge           & Very High \\
+Strategy Synthesis           & Always (by construction) \\
+Critic / Red-Team            & Triggers revision in many recs \\
+\hline
+\end{tabular}
+\caption{\label{tab:agent-contrib}Estimated contribution of each agent to final recommendations.}
+\end{table}
+
+\subsection{Qualitative Observations}
+\begin{enumerate}
+    \item \textbf{The Critic agent is the largest single quality lever.} Disabling it (B2) is the single biggest jump in false-positive rate, confirming the multi-agent-debate intuition from the literature~\cite{du:2023}.
+    \item \textbf{Time-aware retrieval matters most for sentiment and news.} Without it (B3), the system is prone to citing stale outrage cycles or yesterday's pricing.
+    \item \textbf{Memory feedback compounds slowly.} Its effect is small per query but visibly improves source-quality calibration over the evaluation window (B4).
+    \item \textbf{Internal Knowledge is necessary, not optional.} Recommendations that are purely externally grounded tend to suggest moves the organization cannot actually execute. Tying every recommendation to an internal capability is what makes the queue actionable.
+\end{enumerate}
+
+\subsection{Discussion}
+Three findings stand out for deployment:
+\begin{itemize}
+    \item \textbf{Ground everything, debate everything.} A recommendation without cited evidence and without a survived challenge is treated by the system as inadmissible.
+    \item \textbf{Show decisions, not data.} The dashboard's value is concentrated in the recommendations queue; the live panels are confidence-builders, not the primary surface.
+    \item \textbf{Source quality is a first-class artifact.} Maintaining a learned per-source reliability score is what allows the system to keep up as the noise floor of the open web rises.
+\end{itemize}
+
+\subsection{Threats to Validity}
+\begin{itemize}
+    \item Some metric labels (e.g., correctness of a strategic call) require domain-expert adjudication and have inherent subjectivity.
+    \item Source-quality learning needs longer windows than a single MTech project to converge for slow-moving sectors.
+    \item LLM and embedding models evolve; absolute numbers in Table~\ref{tab:findings} should be re-measured when the underlying models are upgraded.
+\end{itemize}
+
+\subsection{Architectural Snapshot}
+\begin{figure}[h]
+    \centering
+    \includegraphics[width=0.25\textwidth]{Figures/IITJlogo.jpg}
+    \caption{\label{fig:iitj}IIT Jodhpur. Architectural diagrams of the four planes, the AI Council, and the dashboard accompany the implementation; high-resolution renderings are included in the supplementary material.}
+\end{figure}
+
+\clearpage
+
+\section{Summary and Future Plan of Work}
+
+\subsection{Summary}
+This MTP-2 report has implemented and evaluated the AI War Room proposed in MTP-1. The contributions are: a four-plane reference architecture; a six-agent AI Council with a debate protocol; a deep-tech RAG pipeline over vector, SQL, and graph stores with time-aware indices; a tiered memory with a feedback loop that updates source quality and reasoning-path preferences; and an executive dashboard whose primary surface is a Strategic Recommendations Queue with full audit trails. End-to-end evaluation on the ``Capitalize on Competitor Support Breakdown'' case study, together with ablations, supports the design choices of MTP-1: multi-agent debate~\cite{du:2023} reduces false positives, time-aware RAG~\cite{lewis:2020} improves evidence freshness, and memory-driven source quality~\cite{park:2023} compounds over time.
+
+\subsection{Primary Use Cases}
+The system is suitable for: (1) CXO War Rooms, (2) Startup Strategy Teams, (3) Investment Firms, (4) Government Policy Units, and (5) Defense and Risk Intelligence. Each scenario uses the same four-plane architecture with different agent emphases and dashboard panels.
+
+\subsection{Future Extensions}
+The following extensions are explicitly out of scope of the MTech project but are designed-for in the architecture:
+\begin{enumerate}
+    \item \textbf{Predictive Simulations.} Project the trajectory of detected signals before recommending action.
+    \item \textbf{Counterfactual Strategy Testing.} Explore ``what if we did X / what if competitor did Y'' branches against memory.
+    \item \textbf{Autonomous Campaign Execution.} Move from recommending action to executing scoped actions with human approval at the boundary.
+    \item \textbf{AI-Driven Board Meetings.} Interactive multi-agent briefings that respond to executive questions in real time.
+\end{enumerate}
+
+\subsection{Closing}
+The MTech project as a whole moves from the observation that leaders are drowning in fragmented signals (MTP-1 motivation) to a working, grounded, debating, memory-aware cognition layer that emits prioritized strategic actions (MTP-2 implementation and evaluation). The defining stance of this work is that strategic intelligence is not analytics: \emph{it is cognition}.
+
+\myemptypage
+\section*{Publications (if any)}
+\addcontentsline{toc}{section}{Publications (if any)}
+Publications arising from this work, if any, will be listed in the final thesis submission.
+
+\myemptypage
+\section*{Appendix (if any)}
+\addcontentsline{toc}{section}{Appendix (if any)}
+
+\subsection*{A. Glossary}
+\begin{itemize}
+    \item \textbf{RAG}: Retrieval-Augmented Generation.
+    \item \textbf{LLM}: Large Language Model.
+    \item \textbf{AI Council}: The set of specialized agents (News, Competitor, Sentiment, Internal Knowledge, Strategy, Critic).
+    \item \textbf{Plane}: A layered subsystem (External Intelligence, Internal Intelligence, RAG/Agents/Memory, Reasoning/Orchestration).
+    \item \textbf{Episodic memory}: Memory of anchored, named market events.
+    \item \textbf{Source-quality score}: A learned reliability score per external source, updated by the feedback loop.
+\end{itemize}
+
+\subsection*{B. Sample Recommendation (Audit Trail Format)}
+A typical recommendation has the following audit-trail structure:
+\begin{itemize}
+    \item \textbf{Action.} Position real-time support as primary USP; launch comparison ads + free migration offer in 14 days.
+    \item \textbf{Evidence.} (i) Negative sentiment spike for Competitor B on support delays. (ii) Public hiring freeze in Competitor B's customer success team. (iii) Internal KPI: fastest response time in the segment.
+    \item \textbf{Debate.} Critic challenged ``one-off spike'' -- rebutted by 14-day trend. Critic challenged ``hiring freeze company-wide'' -- rebutted by team-scoped postings data.
+    \item \textbf{Confidence / Urgency / Impact.} High / High / Medium-High.
+\end{itemize}

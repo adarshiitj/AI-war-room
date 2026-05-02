@@ -1,0 +1,264 @@
+\begin{center}
+{\huge\textbf{\ttitle}}\\
+\end{center}
+
+\section{Introduction and Background}
+
+\subsection{Motivation}
+Strategic decision-making at the executive level has historically depended on a small number of trusted, mostly internal information channels: quarterly business reviews, business intelligence (BI) dashboards, weekly market reports, and analyst briefings. In the last decade, however, the surface area of relevant signals for any non-trivial business has expanded dramatically. A typical Chief Experience Officer (CXO) or strategy team must now monitor live news streams, social media chatter, competitor product launches, pricing changes, customer reviews on review aggregators, hiring patterns from public job boards, earnings call transcripts, regulatory updates, and internal product telemetry simultaneously.
+
+The result is a paradox: leaders are flooded with data, yet starved of actionable insight. Information is plentiful, but the cognitive bandwidth to fuse it into a coherent strategic picture is finite. Decisions are increasingly made on partial signals, often after a competitor has already moved.
+
+\subsection{The Core Gap: Fragmented Signals, No Synthesis}
+Five recurring failure modes of the current state are visible across organizations:
+\begin{enumerate}
+    \item \textbf{Leaders drown in fragmented information.} Each tool answers a slice of the picture; no tool answers \emph{``what should I do next, and why?''}.
+    \item \textbf{News $\neq$ Insights.} Raw news feeds expose events but do not interpret their strategic relevance to a specific organization.
+    \item \textbf{Dashboards $\neq$ Decisions.} BI dashboards visualize history; they rarely recommend a forward action.
+    \item \textbf{Competitive shifts are detected too late.} Reviews of competitor releases, hiring freezes, and sentiment changes typically reach leadership weeks after the fact.
+    \item \textbf{Core gap.} There is no real-time, intelligent synthesis layer between external market signals and internal company reality.
+\end{enumerate}
+
+\subsection{Why Current Tools Fall Short}
+The current ecosystem has well-known limitations summarized in Table~\ref{tab:tool-gaps}.
+
+\begin{table}[h!]
+\centering
+\begin{tabular}{l l l}
+\hline
+\textbf{Tool Class} & \textbf{Primary Strength} & \textbf{Key Limitation} \\
+\hline
+News Feeds & Breadth, freshness & Reactive, noisy, no context \\
+BI Dashboards & Quantitative rigor & Backward-looking, descriptive only \\
+Market Reports & Curated narrative & Static, delayed by weeks/months \\
+Vanilla LLMs & Fluent reasoning & Hallucinate; lack grounding \\
+Human Analysts & Judgment & Slow, biased, expensive, non-scalable \\
+\hline
+\end{tabular}
+\caption{\label{tab:tool-gaps}Limitations of current strategic intelligence tools.}
+\end{table}
+
+In short, none of the existing categories operate as a continuously thinking strategic brain. They are point tools, not a cognition layer.
+
+\subsection{Vision: The AI War Room}
+This work proposes an \emph{AI War Room}: a strategic cognition system that treats market awareness as a continuously running, multi-agent reasoning process. The War Room is conceived to:
+\begin{itemize}
+    \item \textbf{Watch the market 24$\times$7.}
+    \item \textbf{Think in parallel} across dedicated specialized agents.
+    \item \textbf{Argue internally} via debate and red-teaming to reduce blind spots.
+    \item \textbf{Warn leadership} before reputational, competitive, or financial damage.
+    \item \textbf{Discover opportunities} before competitors can react.
+\end{itemize}
+This is not a new analytics product; it is positioned as a \emph{strategic cognition} layer.
+
+\subsection{Scope of MTP-1}
+This Mid-Term Project (MTP-1) report covers the early-stage research deliverables: motivation, literature survey, problem definition and objectives, the proposed system architecture at a conceptual level, and the methodology and implementation plan for MTP-2. Empirical implementation, end-to-end pipeline evaluation, and case-study experiments are deferred to MTP-2.
+
+\clearpage
+
+\section{Literature Survey}
+
+The proposed AI War Room sits at the intersection of four active research areas: (a) Retrieval-Augmented Generation, (b) multi-agent LLM systems, (c) memory and continual learning for LLM agents, and (d) competitive and strategic intelligence systems. This section surveys the most relevant directions.
+
+\subsection{Retrieval-Augmented Generation (RAG)}
+Retrieval-Augmented Generation~\cite{lewis:2020} addresses the hallucination problem of standalone LLMs by grounding generation in retrieved documents. Subsequent work has extended RAG along several axes: dense retrievers based on contextual embeddings such as GloVe~\cite{glove:2014} and modern transformer encoders, hybrid sparse-dense retrieval, query rewriting, and reranking. For an enterprise-grade strategic intelligence setting, three RAG variants are especially relevant:
+\begin{itemize}
+    \item \textbf{Time-aware RAG}, where the retrieval index respects recency and trend evolution.
+    \item \textbf{Multi-hop RAG}, where retrieval is iterative and conditioned on intermediate reasoning.
+    \item \textbf{Cross-source RAG}, where evidence is fused across heterogeneous stores (vector, SQL, graph).
+\end{itemize}
+
+\subsection{Multi-Agent LLM Systems}
+Recent literature has shown that decomposing complex reasoning across specialized LLM agents yields better factuality and robustness than single-agent prompting. Multi-agent debate frameworks demonstrate that having agents critique each other's outputs reduces hallucination and surfaces reasoning errors. The AI War Room adopts this principle directly: a Strategy Synthesis agent proposes recommendations, while a Critic / Red-Team agent stress-tests them.
+
+\subsection{Memory and Continual Learning for Agents}
+For a system that must remain useful over months and years, memory architecture is decisive. The literature identifies three useful tiers:
+\begin{itemize}
+    \item \textbf{Short-term memory:} day-to-day context for in-flight decisions.
+    \item \textbf{Long-term memory:} aggregated trends and strategic patterns.
+    \item \textbf{Episodic memory:} significant market events stored as anchored episodes.
+\end{itemize}
+A complementary line of work emphasizes \emph{source-quality learning}: systems that downgrade noisy sources and reinforce sources whose signals historically led to correct calls.
+
+\subsection{Competitive and Strategic Intelligence Tooling}
+Existing commercial tools (news aggregators, social listening platforms, competitive intelligence suites, BI dashboards) cover narrow slices but, as discussed in Section 1, do not converge into a single cognition layer. Table~\ref{tab:related-systems} contrasts the proposed system with representative classes.
+
+\begin{table}[h!]
+\centering
+\begin{tabular}{l c c c c}
+\hline
+\textbf{System Class} & \textbf{Real-time} & \textbf{Multi-source} & \textbf{Reasoning} & \textbf{Recommends Action} \\
+\hline
+News Aggregators & Yes & Partial & No & No \\
+BI Dashboards & Partial & Partial & No & No \\
+Market Reports & No & Yes & Partial & Partial \\
+Vanilla LLM Chat & No & No & Yes (ungrounded) & Partial \\
+\textbf{AI War Room (proposed)} & \textbf{Yes} & \textbf{Yes} & \textbf{Yes (grounded, debated)} & \textbf{Yes} \\
+\hline
+\end{tabular}
+\caption{\label{tab:related-systems}Comparison of related system classes against the proposed AI War Room.}
+\end{table}
+
+\subsection{Identified Research Gap}
+Synthesizing the above, the literature does not yet provide a deployed, end-to-end design for a continuously running, multi-agent, RAG-grounded, memory-aware system that fuses external market signals with internal company knowledge and emits prioritized strategic actions. This is the gap addressed by the AI War Room.
+
+\clearpage
+
+\section{Problem Definition and Objectives}
+
+\subsection{Problem Statement}
+\emph{Design and architect a multi-agent, retrieval-augmented strategic intelligence system--the AI War Room--that continuously ingests external market signals and internal company knowledge, synthesizes them through specialized debating agents, and produces prioritized, grounded, and timely strategic recommendations for executive decision-makers.}
+
+\subsection{Inputs and Outputs}
+The system is defined by a clear contract on inputs and outputs:
+\begin{itemize}
+    \item \textbf{Inputs:} live news, social media, earnings call transcripts, competitor websites, product updates, customer reviews, internal company data (product features, roadmaps, KPIs, USPs, strategy documents).
+    \item \textbf{Outputs:} actionable insights, early warnings, strategic recommendations, and opportunity signals--not raw reports.
+\end{itemize}
+
+\subsection{Objectives of the MTech Project}
+The project sets the following objectives:
+\begin{enumerate}
+    \item Define a four-plane reference architecture: External Intelligence, Internal Intelligence, RAG/Agents/Memory, and Reasoning/Orchestration.
+    \item Specify a multi-agent ``AI Council'' with clear role separation: News, Competitor, Sentiment / Voice-of-Customer, Internal Knowledge, Strategy Synthesis, and Critic / Red-Team agents.
+    \item Design a RAG pipeline tuned for deep-tech strategic use: vector, SQL, and graph stores with time-aware indices, signal ingestion, retrieval, cross-verification, multi-agent debate, and decision synthesis.
+    \item Design a tiered memory (short, long, episodic) with a feedback loop that improves signal quality and decision accuracy over time.
+    \item Define an output and dashboard contract: critical warnings, opportunity alerts, strategic green zones, and an executive view that surfaces decisions, not data.
+    \item In MTP-2, implement, integrate, and evaluate the system end-to-end on at least one realistic case study (e.g., capitalizing on a competitor support breakdown).
+\end{enumerate}
+
+\subsection{Scope and Constraints}
+\begin{itemize}
+    \item \textbf{In scope:} architecture, agent design, RAG pipeline, memory model, executive dashboard contract, MTP-2 implementation plan.
+    \item \textbf{Out of scope (deferred):} predictive market simulation, counterfactual strategy testing, autonomous campaign execution, and AI-driven board meetings--listed as future extensions.
+    \item \textbf{Constraints:} grounded reasoning (no ungrounded LLM speculation), latency suitable for daily executive use, and a clear audit trail from recommendation back to source evidence.
+\end{itemize}
+
+\clearpage
+
+\section{Proposed Methodology (Architecture Overview)}
+
+\subsection{Four-Plane Reference Architecture}
+The proposed architecture is organized into four planes connected via RAG, agents, and memory:
+\begin{enumerate}
+    \item \textbf{External Intelligence Plane.} Handles data and signals from outside sources, third-party APIs, and external knowledge.
+    \item \textbf{Internal Intelligence Plane.} Manages internal models, proprietary datasets, and in-house reasoning capabilities (KPIs, roadmaps, strategy documents, USPs).
+    \item \textbf{RAG, Agents, and Memory Plane.} Connective tissue: retrieval-augmented generation, autonomous agents, and persistent memory.
+    \item \textbf{Reasoning and Orchestration Plane.} Coordinates workflows, decision logic, and multi-agent orchestration across the other planes.
+\end{enumerate}
+This layering separates ingestion, knowledge, reasoning substrate, and orchestration, which is essential for testability and for swapping components (e.g., replacing the underlying LLM) without disturbing the rest of the system.
+
+\subsection{The AI Council: Specialized Agents}
+The reasoning plane hosts an ``AI Council'' of specialized agents. Each agent has a narrow, well-defined role:
+\begin{itemize}
+    \item \textbf{News Intelligence Agent.} Fetches global and regional news, filters noise, tags relevance, detects weak signals.
+    \item \textbf{Competitor Intelligence Agent.} Tracks product launches, pricing changes, hiring trends, feature shifts; builds a competitor capability graph.
+    \item \textbf{Sentiment and Voice-of-Customer Agent.} Scrapes reviews, Reddit, X, and forums; detects customer pain points, identifies feature dissatisfaction, finds competitor vulnerability zones.
+    \item \textbf{Internal Knowledge Agent.} Ingests product features, roadmaps, KPIs, USPs, and strategy documents; creates ground-truth memory for the organization.
+    \item \textbf{Strategy Synthesis Agent.} Aligns external signals with internal strengths and asks ``\emph{Where do we win if the market shifts now?}''
+    \item \textbf{Critic / Red-Team Agent.} Challenges optimistic conclusions, stress-tests recommendations, and flags false positives to prevent AI-driven delusion.
+\end{itemize}
+
+\subsection{RAG Pipeline for Deep-Tech Strategic Use}
+The RAG pipeline integrates retrieval, verification, and synthesis for reliable decisions:
+\begin{enumerate}
+    \item \textbf{Retrieval sources.} Vector DB (news, reviews, documents); SQL/Graph DB (KPIs, competitors); time-aware indices for trend evolution.
+    \item \textbf{Signal ingestion.} Capture incoming queries or alerts for processing.
+    \item \textbf{Retrieval.} Fetch relevant documents and data from specified sources for grounding.
+    \item \textbf{Cross-verification.} Compare retrieved evidence across sources to check for consistency and reliability.
+    \item \textbf{Multi-agent debate.} Multiple agents review and contest evidence to surface contradictions and refine conclusions.
+    \item \textbf{Decision synthesis.} Combine validated evidence and agent outputs into a final, grounded decision or recommendation.
+\end{enumerate}
+
+\subsection{Memory and Learning}
+A tiered memory architecture is proposed:
+\begin{itemize}
+    \item \textbf{Short-term memory:} daily signals used for quick decisions.
+    \item \textbf{Long-term memory:} aggregated strategic patterns informing broader strategy.
+    \item \textbf{Episodic memory:} key market events logged for reference and learning.
+    \item \textbf{Feedback loop:} the War Room tracks accuracy of past insights, reinforces successful reasoning paths, and downgrades noisy sources, becoming smarter over time.
+\end{itemize}
+
+\subsection{Outputs: Decisions, Not Reports}
+The system is intentionally output-oriented. It emits four classes of artifacts:
+\begin{enumerate}
+    \item \textbf{Critical Warnings.}
+    \item \textbf{Opportunity Alerts.}
+    \item \textbf{Strategic Green Zones.}
+    \item \textbf{Direct, timed action prescriptions} (e.g., \emph{``Competitor A's users are unhappy with onboarding -- we already have feature X -- launch a targeted campaign in 14 days''}).
+\end{enumerate}
+
+\subsection{Architecture Snapshot}
+\begin{figure}[h]
+    \centering
+    \includegraphics[width=0.25\textwidth]{Figures/IITJlogo.jpg}
+    \caption{\label{fig:iitj}IIT Jodhpur. Architecture diagrams of the AI War Room (four planes, AI Council, RAG pipeline, memory tiers, and dashboard) will be presented in detail in MTP-2 alongside the implementation.}
+\end{figure}
+
+\clearpage
+
+\section{Preliminary Findings and Design Validation}
+
+At this stage of MTP-1, the following preliminary findings have been established through requirements analysis and architectural design:
+
+\begin{enumerate}
+    \item \textbf{Multi-agent decomposition is necessary, not optional.} A single monolithic LLM prompt cannot simultaneously ingest news, track competitors, analyze sentiment, ground in internal knowledge, synthesize strategy, and red-team itself without losing fidelity in each role.
+    \item \textbf{RAG is necessary, not sufficient.} Retrieval grounds the model in real evidence, but without cross-verification and multi-agent debate the system can still confidently surface a noisy signal as a recommendation.
+    \item \textbf{Memory is the differentiator over time.} The value of the War Room compounds as it accumulates episodic memory of past market events and learns which sources and which reasoning paths produced good calls.
+    \item \textbf{The user-facing surface must show decisions, not data.} The dashboard contract (live panels for Market Threat Level, Competitor Heat Map, Customer Sentiment Radar, Strategic Recommendations Queue) is the difference between an analytics product and a cognition layer.
+\end{enumerate}
+
+\begin{table}[h!]
+\centering
+\begin{tabular}{l l}
+\hline
+\textbf{Design Decision} & \textbf{Justification} \\
+\hline
+Four-plane separation & Testability, swap-ability of LLMs and stores \\
+AI Council with Critic & Reduces hallucination via internal debate \\
+Time-aware RAG indices & Strategic value depends on recency and trend \\
+Tiered memory + feedback & Source quality and accuracy improve over time \\
+Output as actions, not reports & Aligns the system with executive cognition \\
+\hline
+\end{tabular}
+\caption{\label{tab:design-decisions}Key design decisions established in MTP-1 and their justifications.}
+\end{table}
+
+\clearpage
+
+\section{Summary and Future Plan of Work}
+
+\subsection{Summary of MTP-1}
+This MTP-1 report has (i) motivated the problem of fragmented strategic signals and the absence of a real-time synthesis layer between external market signals and internal company reality; (ii) surveyed relevant work on RAG~\cite{lewis:2020}, dense embeddings~\cite{glove:2014}, multi-agent LLM systems, agent memory, and competitive intelligence tooling; (iii) crystallized the problem statement, scope, and objectives of the AI War Room; and (iv) proposed a four-plane reference architecture with an AI Council of specialized agents, a deep-tech RAG pipeline, a tiered memory with a learning feedback loop, and a decisions-not-data output surface.
+
+\subsection{Plan of Work for MTP-2}
+The MTP-2 phase will deliver the implementation, integration, and evaluation of the architecture proposed here. The planned work is:
+\begin{enumerate}
+    \item \textbf{Data plane.} Stand up ingestion connectors for news, social, reviews, competitor sites, earnings transcripts, and an internal knowledge corpus.
+    \item \textbf{Storage plane.} Implement vector, SQL, and graph stores with time-aware indices.
+    \item \textbf{Agent plane.} Implement the six AI Council agents with role-specific prompts, tools, and evaluation harnesses.
+    \item \textbf{Orchestration plane.} Implement the RAG pipeline (signal ingestion, retrieval, cross-verification, multi-agent debate, decision synthesis) and the memory tiers with the feedback loop.
+    \item \textbf{Dashboard.} Build the executive-facing live panels: Market Threat Level, Competitor Heat Map, Customer Sentiment Radar, and Strategic Recommendations Queue.
+    \item \textbf{Evaluation.} Run at least one end-to-end case study (e.g., capitalizing on a competitor support breakdown), measure latency, grounding, debate-induced error reduction, and recommendation quality.
+    \item \textbf{Future extensions.} Prepare the roadmap for predictive simulations, counterfactual strategy testing, autonomous campaign execution, and AI-driven board meetings, which are out of scope for the current MTech project but inform the design.
+\end{enumerate}
+
+\myemptypage
+\section*{Publications (if any)}
+\addcontentsline{toc}{section}{Publications (if any)}
+None at this stage. Publications, if any, arising from the MTP-2 implementation and evaluation will be reported in the MTP-2 document.
+
+\myemptypage
+\section*{Appendix (if any)}
+\addcontentsline{toc}{section}{Appendix (if any)}
+
+\subsection*{A. Glossary}
+\begin{itemize}
+    \item \textbf{RAG}: Retrieval-Augmented Generation.
+    \item \textbf{LLM}: Large Language Model.
+    \item \textbf{AI Council}: The set of specialized agents (News, Competitor, Sentiment, Internal Knowledge, Strategy, Critic) that jointly produce strategic recommendations.
+    \item \textbf{Plane}: A layered subsystem (External Intelligence, Internal Intelligence, RAG/Agents/Memory, Reasoning/Orchestration).
+\end{itemize}
+
+\subsection*{B. Primary Use Cases}
+The architecture is targeted at: (1) CXO War Rooms, (2) Startup Strategy Teams, (3) Investment Firms, (4) Government Policy Units, and (5) Defense and Risk Intelligence units.
